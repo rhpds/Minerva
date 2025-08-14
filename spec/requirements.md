@@ -127,6 +127,42 @@ minerva diagnose --error-directory events/
   - ✅ Respect "continue on error" behavior for directory mode
   - ✅ Graph execution failures should not crash the program
 
+
+### Requirement 1.4 Enable minerva to pass the errors to an LLM for diagnosis
+
+**User Story:** DevOps Engineer wants to support using local and remote models via OpenAI API
+
+**Tasks:**
+
+- Ensure all LLM endpoints are accessed via the OpenAI client library
+  - DO NOT use vendor specific code - use OpenAI client for all providers
+- Implement Google Gemini as the default endpoint using OpenAI client library
+  - Use Google's Gemini API through OpenAI client interface
+  - Keys will be stored as env vars: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_BASE_URL`
+  - **NOT** via .env files
+- Ensure other endpoints including OpenAI and Ollama can be supported easily
+- Create a `src/minerva/config/config.py` file containing simple Python variables:
+  ```python
+  # Example structure
+  model = "gemini-2.0-flash-exp"
+  base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+  temperature = 0.7
+  SYSTEM_PROMPT = """You are an expert DevOps engineer specializing in Ansible automation.
+  Analyze the provided Ansible error event and provide a concise diagnosis with actionable recommendations.
+  Focus on identifying the root cause and suggesting specific remediation steps."""
+  ```
+- Replace placeholder logic in `diagnose_error` node to call LLM
+- Error handling: Fail gracefully with error message when LLM API fails
+  - Display clear error message to user
+  - Continue processing other files in directory mode
+
+**Implementation Details:**
+- Integration point: Update `diagnose_error_node()` in `src/minerva/workflow.py`
+- Dependencies: Ensure `openai` is already in `pyproject.toml` (✅ already present)
+- Config loading: Import and use config variables at runtime
+- Environment detection: Check for API keys and fail gracefully if none present
+- Provider flexibility: Code should easily support switching between Gemini, OpenAI, Ollama
+
 **Expected Usage:**
 ```bash
 # Single file processing (executes graph once)
