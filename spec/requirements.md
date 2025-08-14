@@ -6,7 +6,7 @@
 
 ## Requirements 
 
-### Requirement 1.0 Setup the repository and basic python dependencies 
+### ✅ Requirement 1.0 Setup the repository and basic python dependencies - Completed 
 
 **User Story:** As a technical end user and developer I want a well maintained Python repo which is simple to:
 
@@ -34,7 +34,7 @@
 - ✅ Implemented functional CLI interface with `minerva` command
 - ✅ Package structure follows src/ layout with proper entry points
 
-### Requirement 1.1 Create the ErrorEvent Pydantic BaseModel
+### ✅ Requirement 1.1 Create the ErrorEvent Pydantic BaseModel - Completed
 
 **User Story:** As the developer, I will frequently work with ErrorEvents and need structured outputs from the LLM for consistency and accuracy.
 
@@ -65,7 +65,7 @@ original_error_task: Dict[str, Any] = Field(..., description="The Original unnor
 - ✅ Validated models with sample error data - all validation working correctly
 - ✅ Follows Pydantic V2 standards as specified in project rules
 
-### Requirement 1.2 Enable Minerva to load json error file(s)
+### ✅ Requirement 1.2 Enable Minerva to load json error file(s) - Completed
 
 **User Story:** As the DevOps Engineer I need to be able to load a single error file in json format, or an entire directory
 
@@ -105,7 +105,7 @@ minerva diagnose --error-directory events/
 - ✅ Backward compatibility maintained with original path argument
 - ✅ Comprehensive testing completed with all scenarios
 
-### Requirement 1.3 Create the basic LangGraph entry point
+### ✅ Requirement 1.3 Create the basic LangGraph entry point - Completed
 
 **User Story:** DevOps Engineer wants to increasingly leverage Agentic AI via LangGraph but start with a simple workflow
 
