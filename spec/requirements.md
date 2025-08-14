@@ -111,21 +111,21 @@ minerva diagnose --error-directory events/
 
 **Tasks:**
 
-- Read the example code in `./sample-code/graph_factory.py` especially function `graph_factory`
-- Implemented LangGraph integration with:
-  - LangGraph Node `load_error`: Calls existing loader code to load the `ErrorTask` Pydantic BaseModel via the `--error-file` or `--error-directory` options
-  - LangGraph Node `diagnose_error`: Receives the `ErrorTask` in its context and calls a placeholder `diagnose_error` function, returns `ErrorDiagnosis`
-  - LangGraph Node `output_error`: Receives the `ErrorDiagnosis` and handles formatting/output of results
-  - `graph_factory` function creates a simple `START -> load_error -> diagnose_error -> output_error -> END` graph
-    - There are **no** conditional edges just a workflow
-- Use existing `ErrorDiagnosis` BaseModel (extend functionality if necessary)
-- Updated the main CLI client to invoke the graph (replaces current processing logic)
-  - `minerva diagnose --error-directory events/` loops through the graph `n` times (once per file)
-  - `minerva diagnose --error-file events/1364477456.json` executes the graph once
-- Error handling requirements:
-  - Graph nodes return error states similar to sample code pattern
-  - Respect "continue on error" behavior for directory mode
-  - Graph execution failures should not crash the program
+- ✅ Read the example code in `./sample-code/graph_factory.py` especially function `graph_factory`
+- ✅ Implemented LangGraph integration with:
+  - ✅ LangGraph Node `load_error`: Calls existing loader code to load the `ErrorTask` Pydantic BaseModel via the `--error-file` or `--error-directory` options
+  - ✅ LangGraph Node `diagnose_error`: Receives the `ErrorTask` in its context and calls a placeholder `diagnose_error` function, returns `ErrorDiagnosis`
+  - ✅ LangGraph Node `output_error`: Receives the `ErrorDiagnosis` and handles formatting/output of results
+  - ✅ `graph_factory` function creates a simple `START -> load_error -> diagnose_error -> output_error -> END` graph
+    - ✅ There are **no** conditional edges just a workflow
+- ✅ Use existing `ErrorDiagnosis` BaseModel (extend functionality if necessary)
+- ✅ Updated the main CLI client to invoke the graph (replaces current processing logic)
+  - ✅ `minerva diagnose --error-directory events/` loops through the graph `n` times (once per file)
+  - ✅ `minerva diagnose --error-file events/1364477456.json` executes the graph once
+- ✅ Error handling requirements:
+  - ✅ Graph nodes return error states similar to sample code pattern
+  - ✅ Respect "continue on error" behavior for directory mode
+  - ✅ Graph execution failures should not crash the program
 
 **Expected Usage:**
 ```bash
