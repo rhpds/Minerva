@@ -64,3 +64,43 @@ original_error_task: Dict[str, Any] = Field(..., description="The Original unnor
 - ✅ Implemented ErrorDiagnosis BaseModel with `diagnosis` and `confidence` fields
 - ✅ Validated models with sample error data - all validation working correctly
 - ✅ Follows Pydantic V2 standards as specified in project rules
+
+### Requirement 1.2 Enable Minerva to load json error file(s)
+
+**User Story:** As the DevOps Engineer I need to be able to load a single error file in json format, or an entire directory
+
+**Tasks:**
+
+- Create a `--error-file <filename>` CLI argument for the existing `diagnose` command that loads the file into an instance of the `ErrorTask` Base Model
+- Create a `--error-directory <directory name>` CLI argument for the existing `diagnose` command which loops through all `.json` files 1 by 1
+  - Only use a single instance of `ErrorTask` (reuse the same ErrorTask object, updating its `original_error_task` data for each file)
+    - Load the error from each JSON file
+    - Print the filename
+    - Demonstrate that the loading works (validation only)
+- Error handling requirements:
+  - Bad JSON files should not cause the program to exit
+  - Output error messages gracefully for invalid files
+  - Continue processing remaining files in directory mode
+  - Only process `.json` files in directory mode
+
+**Expected Usage:**
+```bash
+# Load single file
+minerva diagnose --error-file events/1364477456.json
+
+# Load directory of files  
+minerva diagnose --error-directory events/
+```
+
+**Status:** ✅ **COMPLETED** - All tasks implemented successfully:
+- ✅ Added `--error-file <filename>` CLI option to diagnose command
+- ✅ Added `--error-directory <directory>` CLI option to diagnose command  
+- ✅ Single ErrorTask instance reused for memory efficiency
+- ✅ Directory mode only processes `.json` files
+- ✅ Graceful error handling - bad JSON files don't crash program
+- ✅ Error messages displayed for invalid files
+- ✅ Processing continues through all files in directory mode
+- ✅ Filename printed for each processed file
+- ✅ Verbose mode shows event ID and type information
+- ✅ Backward compatibility maintained with original path argument
+- ✅ Comprehensive testing completed with all scenarios
