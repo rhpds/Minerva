@@ -1,0 +1,59 @@
+# Requirements Document
+
+## Application Overview
+
+`minerva` is a Python-based CLI tool which uses LangGraph to create a very simple workflow processing JSON errors from Red Hat Ansible Automation Controllers by passing them to an LLM with a systems prompt for diagnosis
+
+## Requirements 
+
+### Requirement 1.0 Setup the repository and basic python dependencies 
+
+**User Story:** As a technical end user and developer I want a well maintained Python repo which is simple to:
+
+- Clone the directory
+- Follow the basic README documented steps to:
+  - Create the local venv via `uv` or `python3.13 -m venv`
+  - Install the requirements
+  - Start using, developing, or testing the `minerva`
+
+**Tasks:**
+
+- Read ALL the rules files in `.cursor/rules/` for guidelines and context
+- Created a well structured `.gitignore` for a Python based repository
+- Created or maintain the `pyproject.toml` with:
+  - `python3.13`
+  - `uv` used throughout
+  - Proper package discovery and entry points
+- Created README.md and populate it
+
+**Status:** ✅ **COMPLETED** - All tasks implemented successfully:
+- ✅ Read all rules files in `.cursor/rules/` for guidelines and context
+- ✅ Created well-structured `.gitignore` for Python repository
+- ✅ Updated `pyproject.toml` with Python 3.13, `uv` support, and proper package discovery
+- ✅ Created comprehensive README.md with installation and usage instructions
+- ✅ Implemented functional CLI interface with `minerva` command
+- ✅ Package structure follows src/ layout with proper entry points
+
+### Requirement 1.1 Create the ErrorEvent Pydantic BaseModel
+
+**User Story:** As the developer, I will frequently work with ErrorEvents and need structured outputs from the LLM for consistency and accuracy.
+
+**Tasks:**
+
+- Created the ErrorTask BaseModel in `./src/minerva/basemodels.py`
+```python
+original_error_task: Dict[str, Any] = Field(..., description="The Original unnormalized error task")
+```
+- Created the ErrorDiagnosis BaseModel in `./src/minerva/basemodels.py`
+```python
+    diagnosis: str = Field(
+        ...,
+        description="The LLM's best effort diagnosis of the error"
+    )
+    confidence: int = Field(
+        ...,
+        ge=0,
+        le=9,
+        description="Confidence level in the diagnosis on a scale of 0-9, higher is better"
+    )
+```
