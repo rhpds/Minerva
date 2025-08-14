@@ -2,13 +2,24 @@
 """LangGraph workflow for Minerva error processing."""
 
 import json
-from typing import Dict, Any
+import os
+import sys
+from typing import Dict, Any, Optional
 from pathlib import Path
 
 from langgraph.graph import StateGraph, END
 from rich.console import Console
+from openai import OpenAI
 
 from .basemodels import ErrorTask, ErrorDiagnosis, ErrorProcessingState
+
+# Import config from root level
+sys.path.append(str(Path(__file__).parent.parent.parent))
+try:
+    import config.config as llm_config
+except ImportError:
+    # Fallback if config not found
+    llm_config = None
 
 console = Console()
 
@@ -84,8 +95,8 @@ def diagnose_error_node(state: ErrorProcessingState) -> Dict[str, Any]:
         }
     
     try:
-        # Placeholder diagnosis function
-        diagnosis_result = _placeholder_diagnose_error(error_task, state.verbose)
+        # LLM-based diagnosis function
+        diagnosis_result = _llm_diagnose_error(error_task, state.verbose)
         
         return {
             "error_diagnosis": diagnosis_result,
@@ -150,19 +161,135 @@ def output_error_node(state: ErrorProcessingState) -> Dict[str, Any]:
         }
 
 
-def _placeholder_diagnose_error(error_task: ErrorTask, verbose: bool = False) -> ErrorDiagnosis:
-    """Placeholder function for error diagnosis.
+def _get_api_key_and_base_url() -> tuple[Optional[str], Optional[str]]:
+    """Get API key and base URL from environment variables and config."""
+    if not llm_config:
+        return None, None
     
-    This will be replaced with actual LLM-based diagnosis in future iterations.
+    # Check for Gemini API key first (default)
+    gemini_key = os.getenv('GEMINI_API_KEY')
+    if gemini_key:
+        return gemini_key, llm_config.base_url
+    
+    # Check for OpenAI API key
+    openai_key = os.getenv('OPENAI_API_KEY')  
+    if openai_key:
+        return openai_key, "https://api.openai.com/v1"
+    
+    # Check for Ollama (local)
+    ollama_url = os.getenv('OLLAMA_BASE_URL')
+    if ollama_url:
+        return "dummy", ollama_url  # Ollama doesn't need real API key
+    
+    return None, None
+
+
+def _llm_diagnose_error(error_task: ErrorTask, verbose: bool = False) -> ErrorDiagnosis:
+    """Diagnose error using LLM via OpenAI client library.
+    
+    Falls back to placeholder logic if LLM call fails.
+    """
+    # Try LLM diagnosis first
+    try:
+        api_key, base_url = _get_api_key_and_base_url()
+        
+        if not api_key or not base_url or not llm_config:
+            if verbose:
+                console.print("   [yellow]No API keys found, using fallback diagnosis[/yellow]")
+            return _fallback_diagnose_error(error_task, verbose)
+        
+        if verbose:
+            provider = "Gemini" if "gemini" in llm_config.model else "OpenAI" if "gpt" in llm_config.model else "Ollama"
+            console.print(f"   [blue]Calling {provider} LLM for diagnosis...[/blue]")
+        
+        # Setup OpenAI client
+        client = OpenAI(
+            api_key=api_key,
+            base_url=base_url
+        )
+        
+        # Prepare the error data for LLM
+        error_json = json.dumps(error_task.original_error_task, indent=2)
+        
+        # Make LLM API call
+        response = client.chat.completions.create(
+            model=llm_config.model,
+            messages=[
+                {"role": "system", "content": llm_config.SYSTEM_PROMPT},
+                {"role": "user", "content": f"Please analyze this Ansible error event:\n\n{error_json}"}
+            ],
+            temperature=llm_config.temperature,
+            max_tokens=1000
+        )
+        
+        # Extract response content
+        llm_response = response.choices[0].message.content
+        if llm_response is None:
+            raise ValueError("LLM returned empty response")
+        llm_response = llm_response.strip()
+        
+        if verbose:
+            console.print(f"   [green]LLM response received[/green]")
+        
+        # Try to parse JSON response (handle markdown code fences)
+        try:
+            # Remove markdown code fences if present
+            json_content = llm_response
+            if llm_response.startswith("```json"):
+                json_content = llm_response.split("```json", 1)[1]
+                if "```" in json_content:
+                    json_content = json_content.rsplit("```", 1)[0]
+            elif llm_response.startswith("```"):
+                json_content = llm_response.split("```", 1)[1]
+                if "```" in json_content:
+                    json_content = json_content.rsplit("```", 1)[0]
+            
+            json_content = json_content.strip()
+            parsed_response = json.loads(json_content)
+            diagnosis = parsed_response.get("diagnosis", "LLM provided invalid response format")
+            confidence = int(parsed_response.get("confidence", 5))
+            
+            # Validate confidence range
+            confidence = max(0, min(9, confidence))
+            
+            if verbose:
+                console.print(f"   [green]Successfully parsed LLM JSON response[/green]")
+            
+            return ErrorDiagnosis(diagnosis=diagnosis, confidence=confidence)
+            
+        except json.JSONDecodeError:
+            # If LLM didn't return valid JSON, use the raw response
+            if verbose:
+                console.print("   [yellow]LLM response not in JSON format, using raw response[/yellow]")
+            
+            return ErrorDiagnosis(
+                diagnosis=llm_response, 
+                confidence=5
+            )
+    
+    except Exception as e:
+        error_msg = f"LLM API call failed: {e}"
+        if verbose:
+            console.print(f"   [red]❌ {error_msg}[/red]")
+            console.print("   [yellow]Falling back to rule-based diagnosis[/yellow]")
+        
+        # Fall back to placeholder logic
+        return _fallback_diagnose_error(error_task, verbose)
+
+
+def _fallback_diagnose_error(error_task: ErrorTask, verbose: bool = False) -> ErrorDiagnosis:
+    """Fallback diagnosis function using rule-based analysis.
+    
+    This is used when LLM API calls fail or no API keys are available.
     """
     if verbose:
-        console.print("   [yellow]Using placeholder diagnosis function[/yellow]")
+        console.print("   [yellow]Using rule-based fallback diagnosis[/yellow]")
     
     # Extract some basic info from the error task
     error_data = error_task.original_error_task
     event_type = error_data.get('event', 'unknown')
     
-    # Generate placeholder diagnosis based on event type
+    # Generate diagnosis based on event type
     if event_type == 'runner_on_failed':
         diagnosis = "Ansible task execution failed. Check task configuration and system state."
         confidence = 6
@@ -176,9 +303,13 @@ def _placeholder_diagnose_error(error_task: ErrorTask, verbose: bool = False) ->
         diagnosis = f"Detected {event_type} event. Further investigation needed to determine root cause."
         confidence = 3
     
-    # Look for specific error patterns
-    if 'res' in error_data and 'msg' in error_data['res']:
-        error_msg = error_data['res']['msg'].lower()
+    # Look for specific error patterns in event data
+    event_data = error_data.get('event_data', {})
+    res = event_data.get('res', {})
+    
+    if isinstance(res, dict) and 'msg' in res:
+        error_msg = str(res['msg']).lower()
+        
         if 'undefined' in error_msg and 'variable' in error_msg:
             diagnosis = "Undefined variable detected. Check variable definitions and scope."
             confidence = 8
@@ -188,11 +319,17 @@ def _placeholder_diagnose_error(error_task: ErrorTask, verbose: bool = False) ->
         elif 'insufficient' in error_msg and 'capacity' in error_msg:
             diagnosis = "Insufficient system capacity. Consider scaling resources or retrying later."
             confidence = 7
+        elif 'connection' in error_msg and ('refused' in error_msg or 'timeout' in error_msg):
+            diagnosis = "Network connectivity issue. Check network configuration and target host availability."
+            confidence = 7
+        elif 'permission' in error_msg and 'denied' in error_msg:
+            diagnosis = "Permission denied. Check user privileges and file/directory permissions."
+            confidence = 8
     
     return ErrorDiagnosis(diagnosis=diagnosis, confidence=confidence)
 
 
-def create_error_processing_graph() -> StateGraph:
+def create_error_processing_graph():
     """Create the error processing graph following the sample pattern."""
     # Create graph with ErrorProcessingState
     graph = StateGraph(ErrorProcessingState)
