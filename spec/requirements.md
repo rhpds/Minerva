@@ -141,7 +141,7 @@ minerva diagnose --error-directory events/
   - Keys will be stored as env vars: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `OLLAMA_BASE_URL`
   - **NOT** via .env files
 - Ensure other endpoints including OpenAI and Ollama can be supported easily
-- Create a `src/minerva/config/config.py` file containing simple Python variables:
+- Create a `./config/config.py` file containing simple Python variables:
   ```python
   # Example structure
   model = "gemini-2.0-flash-exp"
@@ -159,9 +159,10 @@ minerva diagnose --error-directory events/
 **Implementation Details:**
 - Integration point: Update `diagnose_error_node()` in `src/minerva/workflow.py`
 - Dependencies: Ensure `openai` is already in `pyproject.toml` (✅ already present)
-- Config loading: Import and use config variables at runtime
+- Config loading: Import and use config variables from `./config/config.py` at runtime
 - Environment detection: Check for API keys and fail gracefully if none present
 - Provider flexibility: Code should easily support switching between Gemini, OpenAI, Ollama
+- User accessibility: Config file at root level for easy discovery and modification
 
 **Expected Usage:**
 ```bash
