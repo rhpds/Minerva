@@ -104,3 +104,65 @@ minerva diagnose --error-directory events/
 - ✅ Verbose mode shows event ID and type information
 - ✅ Backward compatibility maintained with original path argument
 - ✅ Comprehensive testing completed with all scenarios
+
+### Requirement 1.3 Create the basic LangGraph entry point
+
+**User Story:** DevOps Engineer wants to increasingly leverage Agentic AI via LangGraph but start with a simple workflow
+
+**Tasks:**
+
+- Read the example code in `./sample-code/graph_factory.py` especially function `graph_factory`
+- Implemented LangGraph integration with:
+  - LangGraph Node `load_error`: Calls existing loader code to load the `ErrorTask` Pydantic BaseModel via the `--error-file` or `--error-directory` options
+  - LangGraph Node `diagnose_error`: Receives the `ErrorTask` in its context and calls a placeholder `diagnose_error` function, returns `ErrorDiagnosis`
+  - LangGraph Node `output_error`: Receives the `ErrorDiagnosis` and handles formatting/output of results
+  - `graph_factory` function creates a simple `START -> load_error -> diagnose_error -> output_error -> END` graph
+    - There are **no** conditional edges just a workflow
+- Use existing `ErrorDiagnosis` BaseModel (extend functionality if necessary)
+- Updated the main CLI client to invoke the graph (replaces current processing logic)
+  - `minerva diagnose --error-directory events/` loops through the graph `n` times (once per file)
+  - `minerva diagnose --error-file events/1364477456.json` executes the graph once
+- Error handling requirements:
+  - Graph nodes return error states similar to sample code pattern
+  - Respect "continue on error" behavior for directory mode
+  - Graph execution failures should not crash the program
+
+**Expected Usage:**
+```bash
+# Single file processing (executes graph once)
+minerva diagnose --error-file events/1364477456.json
+
+# Directory processing (executes graph n times, once per .json file)
+minerva diagnose --error-directory events/
+
+# Backward compatibility maintained
+minerva diagnose events/1364477456.json
+```
+
+**Graph Flow:**
+```
+START -> load_error -> diagnose_error -> output_error -> END
+```
+
+**Architecture:**
+- `load_error` node: Reuses existing file loading logic, creates ErrorTask
+- `diagnose_error` node: Placeholder function that receives ErrorTask, returns ErrorDiagnosis
+- `output_error` node: Formats and displays the ErrorDiagnosis results
+- State management: Uses existing ErrorDiagnosis BaseModel as primary state container
+- CLI integration: Graph execution replaces current file processing logic entirely
+
+**Status:** ✅ **COMPLETED** - All tasks implemented successfully:
+- ✅ Created `src/minerva/workflow.py` with LangGraph implementation
+- ✅ Implemented `load_error` node that reuses existing file loading logic
+- ✅ Implemented `diagnose_error` node with placeholder function and intelligent diagnosis
+- ✅ Implemented `output_error` node for formatting and rich display
+- ✅ Created `graph_factory` (create_error_processing_graph) with linear workflow
+- ✅ Extended ErrorProcessingState BaseModel for state management
+- ✅ Updated CLI to use graph execution (replaces current processing logic)
+- ✅ Single file processing executes graph once
+- ✅ Directory processing loops through graph n times (once per file)
+- ✅ Graceful error handling - bad files don't crash program
+- ✅ Graph nodes return error states following sample code pattern
+- ✅ Backward compatibility maintained with original path argument
+- ✅ Comprehensive testing completed with all scenarios
+- ✅ Placeholder diagnosis function provides intelligent error analysis based on event types 

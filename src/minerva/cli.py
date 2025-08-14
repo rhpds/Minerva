@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """CLI interface for Minerva."""
 
-import json
 import os
 from pathlib import Path
 from typing import Optional
@@ -10,7 +9,7 @@ import typer
 from rich.console import Console
 from rich.panel import Panel
 
-from .basemodels import ErrorTask
+from .workflow import process_error_with_graph
 
 app = typer.Typer(
     name="minerva",
@@ -60,43 +59,32 @@ def diagnose(
         )
     )
     
-    # Create a single ErrorTask instance to reuse
-    error_task = ErrorTask(original_error_task={})
-    
+    # Process using LangGraph workflow
     if mode == "single_file":
-        _process_single_file(source_path, error_task, verbose)
+        _process_single_file_with_graph(source_path, verbose)
     elif mode == "directory":
-        _process_directory(source_path, error_task, verbose)
+        _process_directory_with_graph(source_path, verbose)
 
 
-def _process_single_file(file_path: str, error_task: ErrorTask, verbose: bool) -> None:
-    """Process a single JSON error file."""
+def _process_single_file_with_graph(file_path: str, verbose: bool) -> None:
+    """Process a single JSON error file using LangGraph workflow."""
     try:
-        with open(file_path, 'r') as f:
-            error_data = json.load(f)
+        # Execute the graph for this file
+        result = process_error_with_graph(file_path, verbose)
         
-        # Update the ErrorTask instance with new data
-        error_task.original_error_task = error_data
-        
-        # Print filename and basic info
-        console.print(f"[green]✅ Loaded:[/green] {file_path}")
-        
-        if verbose:
-            event_id = error_data.get('event_id', 'Unknown')
-            event_type = error_data.get('event', 'Unknown')
-            console.print(f"   [blue]Event ID:[/blue] {event_id}")
-            console.print(f"   [blue]Event Type:[/blue] {event_type}")
-            
-    except json.JSONDecodeError as e:
-        console.print(f"[red]❌ Invalid JSON in {file_path}: {e}[/red]")
-    except FileNotFoundError:
-        console.print(f"[red]❌ File not found: {file_path}[/red]")
+        # Handle graph execution result
+        if not result.get("success", False):
+            # Graph execution failed, but don't crash - just report errors
+            errors = result.get("errors", ["Unknown error"])
+            for error in errors:
+                console.print(f"[red]❌ {error}[/red]")
+                
     except Exception as e:
-        console.print(f"[red]❌ Error processing {file_path}: {e}[/red]")
+        console.print(f"[red]❌ Graph execution failed for {file_path}: {e}[/red]")
 
 
-def _process_directory(directory_path: str, error_task: ErrorTask, verbose: bool) -> None:
-    """Process all JSON files in a directory."""
+def _process_directory_with_graph(directory_path: str, verbose: bool) -> None:
+    """Process all JSON files in a directory using LangGraph workflow."""
     try:
         directory = Path(directory_path)
         
@@ -117,37 +105,27 @@ def _process_directory(directory_path: str, error_task: ErrorTask, verbose: bool
             
         console.print(f"[blue]Found {len(json_files)} JSON files[/blue]")
         
-        successful_loads = 0
-        failed_loads = 0
+        successful_processes = 0
+        failed_processes = 0
         
+        # Process each file with the graph (loop n times as specified)
         for json_file in sorted(json_files):
             try:
-                with open(json_file, 'r') as f:
-                    error_data = json.load(f)
+                # Execute the graph for this file
+                result = process_error_with_graph(str(json_file), verbose)
                 
-                # Update the same ErrorTask instance with new data
-                error_task.original_error_task = error_data
-                
-                # Print filename
-                console.print(f"[green]✅ Loaded:[/green] {json_file.name}")
-                
-                if verbose:
-                    event_id = error_data.get('event_id', 'Unknown')
-                    event_type = error_data.get('event', 'Unknown')
-                    console.print(f"   [blue]Event ID:[/blue] {event_id}")
-                    console.print(f"   [blue]Event Type:[/blue] {event_type}")
-                
-                successful_loads += 1
+                if result.get("success", False):
+                    successful_processes += 1
+                else:
+                    failed_processes += 1
+                    # Don't crash - continue processing (graceful error handling)
                     
-            except json.JSONDecodeError as e:
-                console.print(f"[red]❌ Invalid JSON in {json_file.name}: {e}[/red]")
-                failed_loads += 1
             except Exception as e:
-                console.print(f"[red]❌ Error processing {json_file.name}: {e}[/red]")
-                failed_loads += 1
+                console.print(f"[red]❌ Graph execution failed for {json_file.name}: {e}[/red]")
+                failed_processes += 1
         
         # Summary
-        console.print(f"\n[blue]Summary:[/blue] {successful_loads} successful, {failed_loads} failed")
+        console.print(f"\n[blue]Summary:[/blue] {successful_processes} successful, {failed_processes} failed")
         
     except Exception as e:
         console.print(f"[red]❌ Error accessing directory {directory_path}: {e}[/red]")
