@@ -2,6 +2,8 @@
 """CLI interface for Minerva."""
 
 import os
+import json
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -16,7 +18,7 @@ app = typer.Typer(
     help="Ansible Error Diagnosis Tool - Process JSON errors from Red Hat Ansible Automation Controllers with LLM-based diagnosis",
     rich_markup_mode="rich",
 )
-console = Console()
+console = Console(stderr=True)  # Output to stderr to keep stdout clean for JSON
 
 
 @app.command()
@@ -25,6 +27,7 @@ def diagnose(
     error_file: Optional[str] = typer.Option(None, "--error-file", help="Load a single JSON error file"),
     error_directory: Optional[str] = typer.Option(None, "--error-directory", help="Load all JSON files from a directory"),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Enable verbose output"),
+    trace: bool = typer.Option(True, "--trace/--no-trace", "-t", help="Include reasoning trace in output (default: enabled)"),
 ) -> None:
     """Diagnose Ansible automation errors using LLM analysis."""
     
@@ -61,58 +64,70 @@ def diagnose(
     
     # Process using LangGraph workflow
     if mode == "single_file":
-        _process_single_file_with_graph(source_path, verbose)
+        _process_single_file_with_graph(source_path, verbose, trace)
     elif mode == "directory":
-        _process_directory_with_graph(source_path, verbose)
+        _process_directory_with_graph(source_path, verbose, trace)
 
 
-def _process_single_file_with_graph(file_path: str, verbose: bool) -> None:
+def _process_single_file_with_graph(file_path: str, verbose: bool, include_reasoning: bool = True) -> None:
     """Process a single JSON error file using LangGraph workflow."""
     try:
         # Execute the graph for this file
-        result = process_error_with_graph(file_path, verbose)
-        
-        # Handle graph execution result
-        if not result.get("success", False):
+        # Note: process_error_with_graph returns the final_output directly (already unpacked)
+        result = process_error_with_graph(file_path, verbose, include_reasoning)
+
+        # Output result as JSON to stdout for API consumption
+        # This allows the backend API to parse reasoning_steps and llm_metadata
+        print(json.dumps(result), file=sys.stdout, flush=True)
+
+        # Display human-readable summary to stderr (for terminal users)
+        if result.get("success", False):
+            file_name = Path(file_path).name
+            diagnosis = result.get("diagnosis", "No diagnosis")
+            confidence = result.get("confidence", "N/A")
+            console.print(f"[green]✅ Processed:[/green] {file_name}")
+            console.print(f"   [blue]Diagnosis:[/blue] {diagnosis}")
+            console.print(f"   [blue]Confidence:[/blue] {confidence}/9")
+        else:
             # Graph execution failed, but don't crash - just report errors
             errors = result.get("errors", ["Unknown error"])
             for error in errors:
                 console.print(f"[red]❌ {error}[/red]")
-                
+
     except Exception as e:
         console.print(f"[red]❌ Graph execution failed for {file_path}: {e}[/red]")
 
 
-def _process_directory_with_graph(directory_path: str, verbose: bool) -> None:
+def _process_directory_with_graph(directory_path: str, verbose: bool, include_reasoning: bool = True) -> None:
     """Process all JSON files in a directory using LangGraph workflow."""
     try:
         directory = Path(directory_path)
-        
+
         if not directory.exists():
             console.print(f"[red]❌ Directory not found: {directory_path}[/red]")
             return
-            
+
         if not directory.is_dir():
             console.print(f"[red]❌ Path is not a directory: {directory_path}[/red]")
             return
-        
+
         # Find all .json files
         json_files = list(directory.glob("*.json"))
-        
+
         if not json_files:
             console.print(f"[yellow]⚠️ No JSON files found in: {directory_path}[/yellow]")
             return
-            
+
         console.print(f"[blue]Found {len(json_files)} JSON files[/blue]")
-        
+
         successful_processes = 0
         failed_processes = 0
-        
+
         # Process each file with the graph (loop n times as specified)
         for json_file in sorted(json_files):
             try:
                 # Execute the graph for this file
-                result = process_error_with_graph(str(json_file), verbose)
+                result = process_error_with_graph(str(json_file), verbose, include_reasoning)
                 
                 if result.get("success", False):
                     successful_processes += 1
