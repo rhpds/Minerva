@@ -23,7 +23,7 @@ except ImportError:
     # Fallback if config not found
     llm_config = None
 
-console = Console()
+console = Console(stderr=True)  # Output to stderr to keep stdout clean for JSON
 
 
 def load_error_node(state: ErrorProcessingState) -> Dict[str, Any]:

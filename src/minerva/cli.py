@@ -73,18 +73,18 @@ def _process_single_file_with_graph(file_path: str, verbose: bool, include_reaso
     """Process a single JSON error file using LangGraph workflow."""
     try:
         # Execute the graph for this file
+        # Note: process_error_with_graph returns the final_output directly (already unpacked)
         result = process_error_with_graph(file_path, verbose, include_reasoning)
 
-        # Output final_output as JSON to stdout for API consumption
+        # Output result as JSON to stdout for API consumption
         # This allows the backend API to parse reasoning_steps and llm_metadata
-        if result.get("final_output"):
-            print(json.dumps(result["final_output"]), file=sys.stdout, flush=True)
+        print(json.dumps(result), file=sys.stdout, flush=True)
 
         # Display human-readable summary to stderr (for terminal users)
         if result.get("success", False):
             file_name = Path(file_path).name
-            diagnosis = result.get("final_output", {}).get("diagnosis", "No diagnosis")
-            confidence = result.get("final_output", {}).get("confidence", "N/A")
+            diagnosis = result.get("diagnosis", "No diagnosis")
+            confidence = result.get("confidence", "N/A")
             console.print(f"[green]✅ Processed:[/green] {file_name}")
             console.print(f"   [blue]Diagnosis:[/blue] {diagnosis}")
             console.print(f"   [blue]Confidence:[/blue] {confidence}/9")
