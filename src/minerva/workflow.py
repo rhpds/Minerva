@@ -536,12 +536,13 @@ def create_error_processing_graph():
 
 
 # Main function to process a single error file using the graph
-def process_error_with_graph(file_path: str, verbose: bool = False) -> Dict[str, Any]:
+def process_error_with_graph(file_path: str, verbose: bool = False, include_reasoning: bool = True) -> Dict[str, Any]:
     """Process a single error file using the LangGraph workflow."""
     # Create initial state
     initial_state = ErrorProcessingState(
         file_path=file_path,
         verbose=verbose,
+        include_reasoning=include_reasoning,
         messages=[],
         errors=[],
         error_task=None,
